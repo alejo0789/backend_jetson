@@ -1081,3 +1081,55 @@ def cleanup_telemetry_records(db: Session, telemetry_records: List[TelemetryLoca
         logger.error(f"Error en commit de limpieza de telemetría: {e}", exc_info=True)
 
     return cleanup_stats
+
+def update_event_with_media_paths(
+    db: Session,
+    event_id: uuid.UUID,
+    road_video_path: Optional[str] = None,
+    driver_video_path: Optional[str] = None
+) -> Optional[EventoLocal]:
+    """
+    Actualiza un evento existente con las rutas locales de los clips de video grabados.
+    Combina ambas rutas en un único campo JSON para flexibilidad.
+
+    Args:
+        db: Sesión de la base de datos.
+        event_id: El ID del evento a actualizar.
+        road_video_path: Ruta del video de la cámara de carretera.
+        driver_video_path: Ruta del video de la cámara del conductor.
+
+    Returns:
+        El objeto EventoLocal actualizado o None si no se encontró.
+    """
+    event = db.query(EventoLocal).filter(EventoLocal.id == event_id).first()
+    if not event:
+        logger.error(f"No se encontró el evento con ID {event_id} para actualizar con rutas de video.")
+        return None
+
+    # Usamos el campo de metadatos para almacenar las rutas, es más flexible.
+    if event.metadatos_ia_json is None:
+        event.metadatos_ia_json = {}
+        
+    media_paths = {}
+    if road_video_path:
+        media_paths['road_video'] = road_video_path
+        # También se puede usar el campo dedicado si se prefiere
+        event.video_clip_local_path = road_video_path 
+    if driver_video_path:
+        media_paths['driver_video'] = driver_video_path
+
+    # Actualizar los metadatos. SQLAlchemy detectará el cambio en el JSON.
+    event.metadatos_ia_json['media_paths'] = media_paths
+    
+    # Marcar que tiene archivos pendientes de sincronizar
+    event.archivos_synced = False
+    
+    try:
+        db.commit()
+        db.refresh(event)
+        logger.info(f"Evento {event_id} actualizado con rutas de video.")
+        return event
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Error al actualizar el evento {event_id} con rutas de video: {e}")
+        return None

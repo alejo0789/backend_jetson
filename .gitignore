@@ -1,0 +1,19 @@
+# Archivos de compilación / binarios grandes
+*.engine
+*.wts
+*.so
+*.db
+
+# Videos e imágenes de prueba
+*.mp4
+*.avi
+*.mov
+samples/videos/
+samples/images/
+
+# Archivos Python cache
+__pycache__/
+*.pyc
+
+# Otros
+*.log
